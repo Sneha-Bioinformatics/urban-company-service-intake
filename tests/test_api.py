@@ -1,5 +1,5 @@
 import pytest
-
+from datetime import datetime
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -298,3 +298,143 @@ def test_invalid_message_length(client):
     response = client.post("/requests", json=payload)
 
     assert response.status_code == 422
+
+# --------------------------------------------------
+# 10. Duplicate detection time-window tests
+# --------------------------------------------------
+
+def test_duplicate_request_within_60_minutes(client):
+    first_payload = sample_request()
+    first_payload["created_at"] = "2026-01-01T10:00:00Z"
+
+    second_payload = sample_request()
+    second_payload["created_at"] = "2026-01-01T10:59:00Z"
+
+    first_response = client.post(
+        "/requests",
+        json=first_payload
+    )
+
+    second_response = client.post(
+        "/requests",
+        json=second_payload
+    )
+
+    assert first_response.status_code == 201
+    assert second_response.status_code == 400
+    assert second_response.json()["detail"] == "duplicate_request"
+
+
+def test_duplicate_request_after_60_minutes_is_allowed(client):
+    first_payload = sample_request()
+    first_payload["created_at"] = "2026-01-01T10:00:00Z"
+
+    second_payload = sample_request()
+    second_payload["created_at"] = "2026-01-01T11:01:00Z"
+
+    first_response = client.post(
+        "/requests",
+        json=first_payload
+    )
+
+    second_response = client.post(
+        "/requests",
+        json=second_payload
+    )
+
+    assert first_response.status_code == 201
+    assert second_response.status_code == 201
+
+
+def test_same_message_from_different_customer_is_allowed(client):
+    first_payload = sample_request(
+        customer_id="C100001"
+    )
+    first_payload["created_at"] = "2026-01-01T10:00:00Z"
+
+    second_payload = sample_request(
+        customer_id="C100002"
+    )
+    second_payload["created_at"] = "2026-01-01T10:10:00Z"
+
+    first_response = client.post(
+        "/requests",
+        json=first_payload
+    )
+
+    second_response = client.post(
+        "/requests",
+        json=second_payload
+    )
+
+    assert first_response.status_code == 201
+    assert second_response.status_code == 201
+
+# --------------------------------------------------
+# 11. Additional AI triage robustness tests
+# --------------------------------------------------
+
+def test_induction_cooktop_classified_as_appliance(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "fake")
+
+    from app.triage import triage_message
+
+    result = triage_message(
+        "My induction cooktop has stopped working"
+    )
+
+    assert result["category"] == "appliance_repair"
+    assert result["priority"] == "normal"
+
+
+def test_dishwasher_classified_as_appliance(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "fake")
+
+    from app.triage import triage_message
+
+    result = triage_message(
+        "Please repair my dishwasher"
+    )
+
+    assert result["category"] == "appliance_repair"
+
+
+def test_fan_problem_classified_as_electrical(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "fake")
+
+    from app.triage import triage_message
+
+    result = triage_message(
+        "My ceiling fan is making a rattling noise"
+    )
+
+    assert result["category"] == "electrical"
+
+
+def test_hinglish_not_urgent_message_gets_low_priority(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "fake")
+
+    from app.triage import triage_message
+
+    result = triage_message(
+        "Bathroom tap leaking, urgent nahi, jab time mile"
+    )
+
+    assert result["category"] == "plumbing"
+    assert result["priority"] == "low"
+    assert "request receive ho gayi hai" in result["draft_reply"]
+
+
+def test_urgent_electrical_message_gets_urgent_priority(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "fake")
+
+    from app.triage import triage_message
+
+    result = triage_message(
+        "There are sparks coming from my electrical socket. Help immediately."
+    )
+
+    assert result["category"] == "electrical"
+    assert result["priority"] == "urgent"
+
+

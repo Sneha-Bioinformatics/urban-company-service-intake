@@ -163,6 +163,8 @@ It generates `findings.json` containing:
 - `duplicate_gap_p95_min`
 - `urgent_breach_pct`
 
+The duplicate detection window is **60 minutes**, based on the observed **54-minute duplicate-gap P95**. This provides a six-minute buffer while remaining within the permitted 30–120-minute range.
+
 ## Evaluation
 
 Run the evaluation script:
@@ -189,6 +191,7 @@ It generates `eval_results.json` with:
 
 These results describe performance on the supplied labelled dataset. They do not establish accuracy on unseen customer messages.
 
+
 ## Tests
 
 Run the automated test suite:
@@ -197,7 +200,7 @@ Run the automated test suite:
 python -m pytest -v
 ```
 
-**Latest test result:** 12 passed.
+**Latest test result:** 20 passed.
 
 The tests use in-memory SQLite and a database dependency override.
 

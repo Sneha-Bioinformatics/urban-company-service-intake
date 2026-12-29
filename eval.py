@@ -41,8 +41,8 @@ def run_evaluation():
 
     results = {
         "n": total,
-        "category_accuracy": round(category_correct / total, 4),
-        "priority_accuracy": round(priority_correct / total, 4)
+        "category_accuracy": round(category_correct / total, 3),
+        "priority_accuracy": round(priority_correct / total, 3)
     }
 
     with open(

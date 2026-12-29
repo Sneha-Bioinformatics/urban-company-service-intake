@@ -34,7 +34,17 @@ app = FastAPI(
 
 
 # --------------------------------------------------
-# 2. Frontend static files
+# 2. Duplicate detection configuration
+# --------------------------------------------------
+
+# The observed duplicate-gap P95 is 54 minutes.
+# We use a 60-minute window to cover that interval
+# with a small buffer.
+DUPLICATE_WINDOW_MINUTES = 60
+
+
+# --------------------------------------------------
+# 3. Frontend static files
 # --------------------------------------------------
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -47,7 +57,7 @@ app.mount(
 
 
 # --------------------------------------------------
-# 3. Create database tables at startup
+# 4. Create database tables at startup
 # --------------------------------------------------
 
 @app.on_event("startup")
@@ -56,7 +66,7 @@ def startup():
 
 
 # --------------------------------------------------
-# 4. Normalise customer messages
+# 5. Normalise customer messages
 # --------------------------------------------------
 
 def normalise(message: str) -> str:
@@ -64,13 +74,13 @@ def normalise(message: str) -> str:
 
 
 # --------------------------------------------------
-# 5. Check duplicate time window
+# 6. Check duplicate time window
 # --------------------------------------------------
 
 def within_window(
     first_time: datetime,
     second_time: datetime,
-    minutes: int = 30
+    minutes: int = DUPLICATE_WINDOW_MINUTES
 ) -> bool:
 
     return abs(
@@ -79,7 +89,7 @@ def within_window(
 
 
 # --------------------------------------------------
-# 6. Serve frontend
+# 7. Serve frontend
 # --------------------------------------------------
 
 @app.get("/", include_in_schema=False)
@@ -96,7 +106,7 @@ def home():
 
 
 # --------------------------------------------------
-# 7. Health check
+# 8. Health check
 # --------------------------------------------------
 
 @app.get("/health")
@@ -105,7 +115,7 @@ def health_check():
 
 
 # --------------------------------------------------
-# 8. Create a service request
+# 9. Create a service request
 # --------------------------------------------------
 
 @app.post(
@@ -142,8 +152,7 @@ def create_request(
 
         same_time = within_window(
             existing.created_at,
-            created_at,
-            30
+            created_at
         )
 
         if same_message and same_time:
@@ -180,7 +189,7 @@ def create_request(
 
 
 # --------------------------------------------------
-# 9. List service requests with pagination
+# 10. List service requests with pagination
 # --------------------------------------------------
 
 @app.get(
@@ -213,7 +222,7 @@ def list_requests(
 
 
 # --------------------------------------------------
-# 10. Retrieve one service request
+# 11. Retrieve one service request
 # --------------------------------------------------
 
 @app.get(
@@ -243,7 +252,7 @@ def get_request(
 
 
 # --------------------------------------------------
-# 11. Update a service request
+# 12. Update a service request
 # --------------------------------------------------
 
 @app.put(
@@ -311,7 +320,7 @@ def update_request(
 
 
 # --------------------------------------------------
-# 12. AI triage endpoint
+# 13. AI triage endpoint
 # --------------------------------------------------
 
 @app.post(

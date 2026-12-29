@@ -4,21 +4,21 @@
 
 ## 1. Duplicate detection window
 
-**Decision: 30 minutes.**
+**Decision: 60 minutes.**
 
-The initial data analysis reported a 95th-percentile duplicate gap of 5 minutes after excluding test accounts and applying the assignment's date cutoff.
+The reproducible dataset analysis reports a duplicate-gap 95th percentile of 54 minutes, after excluding test accounts and applying the assignment's date cutoff.
 
-I selected a 30-minute duplicate detection window. This is the minimum permitted window in the assignment and provides a buffer beyond the observed duplicate gap while reducing the risk of incorrectly rejecting a genuinely new request.
+I selected a 60-minute duplicate detection window. This covers the observed 95th-percentile gap with a six-minute buffer and remains within the assignment's permitted range of 30–120 minutes.
 
 Two requests are considered duplicates when:
 
 - Their customer IDs match.
 - Their messages match after lowercasing, trimming and collapsing repeated spaces.
-- Their creation timestamps are within 30 minutes of each other, in either direction.
+- Their creation timestamps are within 60 minutes of each other, in either direction.
 
-I rejected a shorter window because it is outside the permitted range. I also rejected longer windows because they could incorrectly classify separate customer requests as duplicates.
+A shorter window could miss some observed repeat requests. A substantially longer window could reject genuinely new requests. The 60-minute choice is a data-informed operational trade-off, not a claim that every repeat occurs within this period.
 
-The five-minute percentile finding should be independently reproducible before final submission.
+The API tests verify rejection within the window, acceptance after the window, and acceptance of the same message from a different customer.
 
 ## 2. Customer and request data
 
@@ -41,7 +41,7 @@ The five-minute percentile finding should be independently reproducible before f
 - SQLAlchemy manages database operations.
 - Database tables are created when the application starts.
 - New requests initially have the status `open`.
-- New requests have `null` values for category, priority and draft reply.
+- New requests have null values for category, priority and draft reply.
 
 ## 5. API behaviour
 
@@ -58,9 +58,9 @@ The application implements the following endpoints:
 
 The API follows the status codes and error response strings specified in the official assignment brief.
 
-The list endpoint will support pagination using `limit` and `offset`.
+The list endpoint supports pagination using `limit` and `offset`.
 
-Requests will be ordered by newest creation timestamp first, followed by highest ID.
+Requests are ordered by newest creation timestamp first, followed by highest ID.
 
 A request marked `done` cannot transition back to `open` or `in_progress`.
 
@@ -68,13 +68,13 @@ A request marked `done` cannot transition back to `open` or `in_progress`.
 
 - The system supports six fixed service categories: `ac_repair`, `plumbing`, `electrical`, `cleaning`, `salon` and `appliance_repair`.
 - The supported priorities are `urgent`, `normal` and `low`.
-- The fake AI provider must work without an external API or paid subscription.
+- The fake AI provider works without an external API or paid subscription.
 - The `LLM_PROVIDER` environment variable determines the selected provider.
-- AI output must be validated before being returned.
-- Invalid provider output or provider failures must return the specified `llm_error` response.
-- English and Hinglish messages must both be supported.
+- AI output is validated before being returned.
+- Invalid provider output or provider failures return the specified `llm_error` response.
+- English and Hinglish messages are supported.
 
-The routing, priority and reply-style policy files are used to guide triage decisions.
+The routing, priority and reply-style policy files guide triage decisions.
 
 ## 7. Priority and SLA interpretation
 
@@ -110,21 +110,18 @@ The bookings dataset changes the unit of `first_response_min` from minutes to se
 
 ## 9. AI usage and implementation
 
-ChatGPT was used to help understand the assignment, configure the Python environment, develop the initial backend implementation, troubleshoot errors and review data-analysis logic.
+ChatGPT was used to help understand the assignment, configure the Python environment, develop the backend implementation, troubleshoot errors and review data-analysis logic.
 
-AI-generated code and suggestions must be reviewed, tested and understood before submission.
+AI-generated code and suggestions were reviewed and tested before use.
 
-AI usage is documented in `AI_LOG.md`.
+AI usage and a specific correction are documented in `AI_LOG.md`.
 
-## 10. Remaining validation
+## 10. Validation status
 
-Before final submission, the following must be completed:
-
-- Independently verify all three findings.
-- Compare all endpoint behaviour against the official API specification.
-- Implement and test the AI triage feature.
-- Evaluate category and priority accuracy using the labelled dataset.
-- Complete automated endpoint tests using in-memory SQLite.
-- Verify the frontend and error handling.
-- Complete the README, SPEC, PROMPT and MEMO files.
-- Confirm that no dataset ZIP, data folder, database file, `.env` file or API keys are committed to GitHub.
+- Dataset findings were generated using `findings.py`.
+- The duplicate-gap P95 was verified as 54 minutes.
+- The API duplicate window was set to 60 minutes.
+- Fifteen API tests passed, including three tests for duplicate-window behaviour.
+- The labelled evaluation covered 200 messages and reported 100% category accuracy and 100% priority accuracy.
+- Performance on genuinely unseen messages still requires independent validation.
+- Persistence across an application restart and the remaining hidden edge cases must be checked before final submission.

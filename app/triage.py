@@ -39,7 +39,7 @@ def normalise(message: str) -> str:
 def detect_category(message: str) -> str:
     text = normalise(message)
 
-    # Rule 1: Salon
+    # Rule 1: Salon has the highest precedence.
     salon_words = [
         "haircut", "hair cut", "beard", "facial",
         "waxing", "wax", "threading", "manicure",
@@ -50,29 +50,30 @@ def detect_category(message: str) -> str:
     if any(word in text for word in salon_words):
         return "salon"
 
-    # Rule 2: AC problems, including CA typo
+    # Rule 2: AC problems take precedence over plumbing.
     if re.search(
         r"\b(?:ac|a/c|ca)\b|air.?condition|split unit|window unit|compressor",
         text
     ):
         return "ac_repair"
 
-    # Rule 3: Other appliances
+    # Rule 3: Household appliances.
     appliance_words = [
         "geyser", "ro purifier", "ro filter",
         "water purifier", "purifier", "fridge",
         "refrigerator", "washing machine",
         "wash machine", "washer", "microwave",
-        "micrwoave", "chimney", "dishwasher"
+        "micrwoave", "chimney", "dishwasher",
+        "induction", "induction cooktop",
+        "cooktop", "electric stove", "hob"
     ]
 
-    # Standalone RO detection
     if re.search(r"\bro\b", text) or any(
         word in text for word in appliance_words
     ):
         return "appliance_repair"
 
-    # Rule 4: Cleaning
+    # Rule 4: Cleaning.
     cleaning_words = [
         "cleaning", "clean", "cleaner", "deep clean",
         "move-out", "move out", "sofa cleaning",
@@ -84,7 +85,7 @@ def detect_category(message: str) -> str:
     if any(word in text for word in cleaning_words):
         return "cleaning"
 
-    # Rule 5: Electrical
+    # Rule 5: Electrical.
     electrical_words = [
         "fan", "pankha", "light", "switch",
         "switchboard", "switch board", "socket",
@@ -94,7 +95,7 @@ def detect_category(message: str) -> str:
     if any(word in text for word in electrical_words):
         return "electrical"
 
-    # Rule 6: Plumbing
+    # Rule 6: Plumbing.
     plumbing_words = [
         "tap", "nal", "pipe", "drain", "flush",
         "plumbing", "plumber", "leak", "leaking",
@@ -105,7 +106,7 @@ def detect_category(message: str) -> str:
     if any(word in text for word in plumbing_words):
         return "plumbing"
 
-    # Default category
+    # Existing fallback for unrecognised messages.
     return "cleaning"
 
 
@@ -117,7 +118,6 @@ def detect_priority(message: str) -> str:
     text = normalise(message)
 
     # Low-priority phrases must be checked first.
-    # "Not urgent" must never become urgent.
     low_phrases = [
         "not urgent",
         "urgent nahi",
@@ -139,7 +139,7 @@ def detect_priority(message: str) -> str:
     if any(phrase in text for phrase in low_phrases):
         return "low"
 
-    # Urgent timing and safety cues
+    # Urgent timing and safety cues.
     urgent_phrases = [
         "urgent",
         "emergency",
@@ -160,7 +160,6 @@ def detect_priority(message: str) -> str:
     if any(phrase in text for phrase in urgent_phrases):
         return "urgent"
 
-    # Default priority
     return "normal"
 
 
@@ -204,7 +203,6 @@ def generate_reply(message: str, priority: str) -> str:
                 "Aapki request receive ho gayi hai. "
                 "Professional assign hoga aur aapko call karega."
             )
-
     else:
         if priority == "urgent":
             reply = (
@@ -242,45 +240,74 @@ def fake_provider(message: str) -> dict:
 
 def build_prompt(message: str) -> str:
     return f"""
-Classify this Urban Company service request.
+You are an assistant for an Urban Company service-request intake system.
 
-Follow these rules:
+Classify the customer's message and generate a short customer-facing reply.
 
 CATEGORY RULES:
-- Choose exactly one category:
-  ac_repair, plumbing, electrical, cleaning, salon,
-  appliance_repair.
-- Apply the routing precedence rules.
-- Salon requests have the highest precedence.
-- AC problems take precedence over plumbing.
-- Geyser, RO purifier, fridge, washing machine,
-  microwave and chimney problems are appliance_repair.
-- Bathroom, kitchen and toilet cleaning are cleaning.
-- Fan, light, switch, socket, wiring and MCB problems
-  are electrical.
-- Household pipe, tap, drain and blockage problems
-  are plumbing.
+Choose exactly one:
+ac_repair, plumbing, electrical, cleaning, salon, appliance_repair.
+
+Apply these precedence rules:
+1. Salon requests have the highest precedence.
+2. AC problems take precedence over plumbing, including AC water dripping.
+3. Geyser, RO purifier, fridge, washing machine, microwave,
+   chimney, dishwasher, induction cooktop and electric stove
+   problems are appliance_repair.
+4. Bathroom, kitchen and toilet cleaning are cleaning.
+5. Fan, light, switch, socket, wiring and MCB problems are electrical.
+6. Household pipe, tap, drain and blockage problems are plumbing.
 
 PRIORITY RULES:
-- Choose exactly one priority: urgent, normal, low.
-- "Not urgent" means low.
-- Water leaking alone is not automatically urgent.
+Choose exactly one: urgent, normal, low.
+
+- "Not urgent", "urgent nahi", "no rush", "no hurry",
+  "koi jaldi nahi" and "jab time mile" mean low.
+- Next week and whenever convenient mean low.
 - Urgent cues include emergency, immediately, ASAP,
   right now, today itself, abhi, turant and aaj hi.
 - Sparks, burning smell and water everywhere are urgent.
-- No rush and next week indicate low priority.
+- Water leaking alone is not automatically urgent.
+- If no urgent or low-priority cue is present, choose normal.
 
 REPLY RULES:
 - Reply in the same language as the customer.
 - Use at most two short sentences.
 - Maximum 300 characters.
-- Say that a service professional will be assigned
-  and will call.
-- For urgent requests, say the team is treating it as urgent.
+- State that a service professional will be assigned and will call.
+- For urgent requests, say the team is treating the request as urgent.
 - Never promise a price or ask for payment details.
 
-Return only a JSON object with these exact keys:
+EXAMPLES:
+
+Input: AC is not cooling. Please send someone immediately.
+Output:
+{{
+  "category": "ac_repair",
+  "priority": "urgent",
+  "draft_reply": "Our team is treating your request as urgent. A service professional will be assigned and will call you."
+}}
+
+Input: Sir ghar pe haircut aur beard trim chahiye, kal shaam tak aa jao.
+Output:
+{{
+  "category": "salon",
+  "priority": "normal",
+  "draft_reply": "Aapki request receive ho gayi hai. Professional assign hoga aur aapko call karega."
+}}
+
+Input: I need sofa cleaning next week, no rush.
+Output:
+{{
+  "category": "cleaning",
+  "priority": "low",
+  "draft_reply": "Your request has been received. A service professional will be assigned and will call you."
+}}
+
+Return only valid JSON with exactly these keys:
 category, priority, draft_reply.
+
+Do not include Markdown fences, explanations or additional keys.
 
 Customer message:
 {message}
@@ -292,7 +319,6 @@ Customer message:
 # --------------------------------------------------
 
 def validate_result(result: dict) -> dict:
-
     if not isinstance(result, dict):
         raise ValueError("Provider returned invalid JSON data")
 
@@ -316,7 +342,6 @@ def validate_result(result: dict) -> dict:
             "Draft reply must contain 1 to 300 characters"
         )
 
-    # Validate the maximum of two sentences.
     sentences = [
         sentence for sentence in re.split(
             r"[.!?]+", draft_reply
@@ -339,7 +364,6 @@ def validate_result(result: dict) -> dict:
 def parse_json_response(content: str) -> dict:
     content = content.strip()
 
-    # Remove optional Markdown code fences.
     content = re.sub(r"^```(?:json)?\s*", "", content)
     content = re.sub(r"\s*```$", "", content)
 
@@ -351,7 +375,6 @@ def parse_json_response(content: str) -> dict:
 # --------------------------------------------------
 
 def gemini_provider(message: str) -> dict:
-
     api_key = os.getenv("GEMINI_API_KEY")
 
     if not api_key:
@@ -401,7 +424,6 @@ def gemini_provider(message: str) -> dict:
 # --------------------------------------------------
 
 def groq_provider(message: str) -> dict:
-
     api_key = os.getenv("GROQ_API_KEY")
 
     if not api_key:
@@ -452,7 +474,6 @@ def groq_provider(message: str) -> dict:
 # --------------------------------------------------
 
 def ollama_provider(message: str) -> dict:
-
     base_url = os.getenv(
         "OLLAMA_BASE_URL",
         "http://localhost:11434"
@@ -497,7 +518,6 @@ def ollama_provider(message: str) -> dict:
 # --------------------------------------------------
 
 def triage_message(message: str) -> dict:
-
     # Read LLM_PROVIDER every time the function is called.
     provider = os.getenv(
         "LLM_PROVIDER",
@@ -507,7 +527,6 @@ def triage_message(message: str) -> dict:
     if provider not in PROVIDERS:
         raise ValueError("Unsupported LLM_PROVIDER")
 
-    # The fail provider must always raise an error.
     if provider == "fail":
         raise RuntimeError("Configured provider failure")
 
@@ -527,7 +546,6 @@ def triage_message(message: str) -> dict:
         raise RuntimeError("Provider could not be selected")
 
     validated = validate_result(result)
-
     validated["provider"] = provider
 
     return validated

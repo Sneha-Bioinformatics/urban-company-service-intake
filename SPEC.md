@@ -164,7 +164,7 @@ A request is considered a duplicate when:
 
 1. The customer ID matches.
 2. The messages match after converting to lowercase, trimming and collapsing repeated whitespace.
-3. The difference between their creation timestamps is within 30 minutes, in either direction.
+3. The difference between their creation timestamps is within 60 minutes, in either direction.
 
 A duplicate request must not be stored.
 
@@ -172,7 +172,10 @@ Return HTTP 400:
 
 `duplicate_request`
 
-The duplicate window is 30 minutes, selected using the dataset analysis documented in `DECISIONS.md`.
+The duplicate window is **60 minutes**, selected using the dataset analysis documented in `DECISIONS.md`. The observed duplicate-gap 95th percentile is 54 minutes, so the selected window provides a six-minute buffer while remaining within the permitted 30–120-minute range.
+
+The API must reject matching requests within this window and accept matching requests when the time difference exceeds 60 minutes.
+
 
 ### 7. AI Classification Rules
 
@@ -381,6 +384,9 @@ Automated tests must verify:
 - Health check.
 - Successful request creation.
 - Duplicate request rejection.
+- Duplicate detection within the 60-minute window.
+- Acceptance of the same request after the 60-minute window.
+- Acceptance of the same message from a different customer.
 - Request listing and pagination.
 - Retrieving an existing request.
 - Handling a missing request.
@@ -394,6 +400,9 @@ Automated tests must verify:
 Tests must be runnable using:
 
 `python -m pytest -v`
+
+The current test suite contains 15 tests, including the three duplicate-window tests.
+
 
 ### 16. Documentation and Submission
 

@@ -1,20 +1,14 @@
 # AI Usage Log
 
-## 1. Tools
+## 1. Chat logs
 
-- **ChatGPT (GPT-6):** Used for project planning, Python code implementation, debugging, evaluation, reviewing results and preparing documentation.
-- **Visual Studio Code:** Used to create and edit project files.
-- **PowerShell:** Used to run Python scripts, execute tests and verify application behaviour.
+### Chat 1 – Documentation and final validation
 
-## 2. Chat logs
+Tool: ChatGPT (GPT-6)
 
-### Chat 1 – Capstone implementation and documentation
+Stage: Documentation, duplicate detection decisions, AI usage logging and submission preparation.
 
-**Tool:** ChatGPT (GPT-6)
-
-**Stage:** Specification, backend development, frontend development, evaluation and documentation.
-
-**Used for:** Understanding project requirements, implementing the service, validating evaluation results and preparing submission documents.
+Used for: Reviewing and correcting capstone documentation, validating project findings and preparing the final AI usage log.
 
 **My key prompts:**
 
@@ -30,10 +24,16 @@
 2. Explained evaluation accuracy, dataset independence and the limitations of reporting perfect accuracy.
 3. Helped with preparing documentation files.
 
-**Corrections:**
+Corrections:
 
-- An incorrect duplicate-gap P95 value was initially suggested. The generated findings output was checked and showed 5 minutes, so the duplicate-window decision was revised to 30 minutes.
+- The initial AI-generated documentation did not fully follow the assignment's prescribed AI log format. I reviewed the official instructions and revised the document to include the required sections: Tool, Stage, Used for, My key prompts, What you gave and Corrections.
+
+## 2. Tools
+
+- ChatGPT (GPT-6): Project planning, implementation guidance, debugging, evaluation, documentation and final review.
+- Visual Studio Code: Creating and editing project files.
+- PowerShell: Running Python scripts, executing tests and verifying application behaviour.
 
 ## 3. One catch
 
-The AI initially suggested an incorrect duplicate-gap P95 value of 54 minutes. Running `findings.py` produced 5 minutes instead. The discrepancy was identified by checking the generated output, and the duplicate-window decision was revised to 30 minutes.
+AI initially suggested an incorrect duplicate-gap P95 value of 5 minutes. I reran `findings.py` and checked the generated `findings.json`, which reported 54 minutes. I corrected the duplicate detection window to 60 minutes and updated the related documentation.
